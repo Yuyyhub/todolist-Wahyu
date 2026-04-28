@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nebula Tasks - To-Do List Galaksi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at bottom, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .galaxy-btn {
+            background: linear-gradient(45deg, #4834d4, #686de0);
+            transition: all 0.3s ease;
+        }
+
+        .galaxy-btn:hover {
+            box-shadow: 0 0 15px rgba(104, 109, 224, 0.6);
+            transform: translateY(-1px);
+        }
+
+        .sidebar-link.active {
+            background: rgba(104, 109, 224, 0.2);
+            border-left: 4px solid #686de0;
+        }
+
+        /* Loading Animation */
+        .scan-line {
+            width: 100%;
+            height: 2px;
+            background: #686de0;
+            position: absolute;
+            top: 0;
+            box-shadow: 0 0 15px #686de0;
+            animation: scan 2s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0%; }
+            100% { top: 100%; }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .animate-pulse-glow {
+            animation: pulse-glow 2s infinite;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: #4834d4; border-radius: 10px; }
+
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MODAL LOGIN -->
+    <div id="login-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-700">
+        <div class="glass w-full max-w-md p-8 rounded-2xl shadow-2xl relative overflow-hidden">
+            <div id="login-content">
+                <div class="text-center mb-8">
+                    <i class="fas fa-user-astronaut text-5xl text-indigo-400 mb-4 animate-bounce"></i>
+                    <h1 class="text-3xl font-bold text-white">Nebula Tasks</h1>
+                    <p class="text-gray-400">Silakan login untuk menjelajahi tugasmu</p>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm mb-1 text-gray-300">Username</label>
+                        <input type="text" id="username" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white" placeholder="Username">
+                    </div>
+                    <div>
+                        <label class="block text-sm mb-1 text-gray-300">Password</label>
+                        <input type="password" id="password" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white" placeholder="Password">
+                    </div>
+                    <button onclick="authLogin()" class="w-full galaxy-btn py-3 rounded-lg font-semibold mt-4 text-white">
+                        Masuk Ke Orbit
+                    </button>
+                    <p id="login-error" class="text-red-400 text-sm text-center hidden">Identitas tidak dikenali!</p>
+                </div>
+            </div>
+
+            <!-- ACTIVATION SCREEN -->
+            <div id="activation-screen" class="hidden flex flex-col items-center justify-center py-10 space-y-6">
+                <div class="relative w-32 h-32 border-4 border-indigo-500/30 rounded-full flex items-center justify-center overflow-hidden">
+                    <div class="scan-line"></div>
+                    <i class="fas fa-fingerprint text-6xl text-indigo-400"></i>
+                </div>
+                <div class="text-center">
+                    <h3 id="activation-status" class="text-xl font-bold text-white tracking-widest uppercase animate-pulse-glow">Menginisialisasi Sistem...</h3>
+                    <div class="w-64 h-1 bg-white/10 rounded-full mt-4 overflow-hidden">
+                        <div id="activation-bar" class="h-full bg-indigo-500 w-0 transition-all duration-300"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP STRUCTURE -->
+    <div id="app-container" class="hidden flex h-screen overflow-hidden transition-opacity duration-1000 opacity-0">
+        
+        <!-- SIDEBAR -->
+        <aside class="w-64 glass border-r border-white/10 flex flex-col shrink-0">
+            <div class="p-6 text-white overflow-y-auto">
+                <div class="flex items-center gap-3 text-indigo-400 mb-8">
+                    <i class="fas fa-shuttle-space text-2xl"></i>
+                    <span class="text-xl font-bold tracking-wider">NEBULA</span>
+                </div>
+                
+                <nav class="space-y-2">
+                    <button onclick="switchView('dashboard')" id="nav-dashboard" class="sidebar-link active w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:text-white transition text-left">
+                        <i class="fas fa-chart-line w-5"></i> Dashboard
+                    </button>
+                    <button onclick="switchView('tasks')" id="nav-tasks" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:text-white transition text-left">
+                        <i class="fas fa-list-check w-5"></i> Semua Tugas
+                    </button>
+                    <button onclick="switchView('add')" id="nav-add" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:text-white transition text-left">
+                        <i class="fas fa-circle-plus w-5"></i> Tambah Tugas
+                    </button>
+                    <div class="pt-4 mt-4 border-t border-white/10">
+                        <p class="text-[10px] uppercase tracking-widest text-gray-500 mb-2 px-4">Admin</p>
+                        <button onclick="switchView('master')" id="nav-master" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:text-white transition text-left">
+                            <i class="fas fa-user-gear w-5"></i> Master Control
+                        </button>
+                    </div>
+                </nav>
+            </div>
+            
+            <div class="mt-auto p-6">
+                <button onclick="logout()" class="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-red-400/10 rounded-lg transition">
+                    <i class="fas fa-right-from-bracket"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 overflow-y-auto p-8 relative">
+            
+            <!-- DASHBOARD SECTION -->
+            <section id="view-dashboard" class="space-y-8 animate-fade-in">
+                <div>
+                    <h2 class="text-4xl font-bold mb-2">Halo, MR Wahyuy!</h2>
+                    <p class="text-gray-400">Selamat datang kembali di pusat kendali.</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass p-6 rounded-2xl text-white">
+                        <p class="text-gray-400 text-sm">Total Tugas</p>
+                        <h3 id="stat-total" class="text-3xl font-bold mt-2">0</h3>
+                    </div>
+                    <div class="glass p-6 rounded-2xl border-l-4 border-yellow-500 text-white">
+                        <p class="text-gray-400 text-sm text-yellow-500">Mendekati Deadline</p>
+                        <h3 id="stat-pending" class="text-3xl font-bold mt-2">0</h3>
+                    </div>
+                    <div class="glass p-6 rounded-2xl border-l-4 border-green-500 text-white">
+                        <p class="text-gray-400 text-sm text-green-500">Misi Selesai</p>
+                        <h3 id="stat-done" class="text-3xl font-bold mt-2">0</h3>
+                    </div>
+                </div>
+
+                <div class="glass p-6 rounded-2xl">
+                    <h4 class="text-lg font-semibold mb-4 text-white">Aktivitas Terakhir</h4>
+                    <div id="recent-tasks" class="space-y-3">
+                        <p class="text-gray-500 italic">Belum ada aktivitas baru.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEMUA TUGAS SECTION -->
+            <section id="view-tasks" class="hidden space-y-6">
+                <div class="flex justify-between items-center text-white">
+                    <h2 class="text-3xl font-bold">Semua Tugas</h2>
+                    <div class="flex gap-2">
+                        <button onclick="clearCompleted()" class="text-sm px-4 py-2 border border-white/10 rounded hover:bg-white/5 transition text-gray-300">Hapus yang Selesai</button>
+                    </div>
+                </div>
+                <div id="full-task-list" class="grid gap-4"></div>
+            </section>
+
+            <!-- TAMBAH TUGAS SECTION -->
+            <section id="view-add" class="hidden max-w-2xl">
+                <h2 class="text-3xl font-bold mb-6 text-white">Tambah Misi Baru</h2>
+                <div class="glass p-8 rounded-2xl space-y-6 shadow-xl text-white">
+                    <div>
+                        <label class="block text-sm mb-2 text-gray-300 font-semibold">Nama Tugas / Misi</label>
+                        <input type="text" id="new-task-title" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white" placeholder="Apa judul utama misi ini?">
+                    </div>
+                    <div>
+                        <label class="block text-sm mb-2 text-gray-300 font-semibold">Keterangan / Detail Tugas</label>
+                        <textarea id="new-task-desc" rows="3" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white resize-none" placeholder="Jelaskan langkah-langkah atau catatan penting untuk misi ini agar lebih jelas..."></textarea>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm mb-2 text-gray-300 font-semibold">Kategori</label>
+                            <select id="new-task-cat" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 focus:outline-none text-white">
+                                <option value="Penting" class="bg-indigo-900">Penting</option>
+                                <option value="Biasa" class="bg-indigo-900">Biasa</option>
+                                <option value="Santai" class="bg-indigo-900">Santai</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-2 text-gray-300 font-semibold">Batas Waktu (Deadline)</label>
+                            <input type="date" id="new-task-deadline" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white">
+                        </div>
+                    </div>
+                    <button onclick="saveTask()" class="w-full galaxy-btn py-4 rounded-lg font-bold text-lg text-white">
+                        Orbitkan Tugas <i class="fas fa-paper-plane ml-2"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- MASTER CONTROL SECTION -->
+            <section id="view-master" class="hidden max-w-xl">
+                <h2 class="text-3xl font-bold mb-6 text-white">Master Control</h2>
+                <p class="text-gray-400 mb-6">Ubah kredensial akses untuk akun MR Wahyuy.</p>
+                <div class="glass p-8 rounded-2xl space-y-6 shadow-xl text-white">
+                    <div>
+                        <label class="block text-sm mb-2 text-gray-300">Username Baru</label>
+                        <input type="text" id="master-username" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm mb-2 text-gray-300">Password Baru</label>
+                        <input type="password" id="master-password" class="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white">
+                    </div>
+                    <button onclick="updateMasterAccount()" class="w-full galaxy-btn py-3 rounded-lg font-bold text-white">
+                        Update Kredensial <i class="fas fa-shield-halved ml-2"></i>
+                    </button>
+                    <div id="master-success" class="hidden text-center text-green-400 font-semibold p-2 bg-green-500/10 rounded-lg">
+                        <i class="fas fa-check-circle mr-2"></i> Data berhasil diperbarui!
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // --- SOUND SYSTEM (WEB AUDIO API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSpaceSound(type) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'scan') {
+                // Suara scanning futuristik (pitch naik turun)
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'beep') {
+                // Suara konfirmasi singkat
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'access') {
+                // Suara akses diberikan (nada ganda)
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                osc.frequency.exponentialRampToValueAtTime(1046.50, audioCtx.currentTime + 0.3); // C6
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            }
+        }
+
+        // --- DATA & STATE ---
+        let tasks = JSON.parse(localStorage.getItem('nebula_tasks')) || [];
+        let authData = JSON.parse(localStorage.getItem('nebula_auth')) || { user: "admin", pass: "123" };
+
+        function syncMasterInputs() {
+            document.getElementById('master-username').value = authData.user;
+            document.getElementById('master-password').value = authData.pass;
+        }
+
+        // --- ACTIVATION ANIMATION ---
+        function triggerActivation() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const content = document.getElementById('login-content');
+            const activation = document.getElementById('activation-screen');
+            const statusText = document.getElementById('activation-status');
+            const bar = document.getElementById('activation-bar');
+            
+            content.classList.add('hidden');
+            activation.classList.remove('hidden');
+
+            const steps = [
+                { text: "Memindai Biometrik...", time: 0, sound: 'scan' },
+                { text: "Verifikasi Identitas: Wahyuy", time: 20, sound: 'beep' },
+                { text: "Menghubungkan Ke Satelit...", time: 50, sound: 'scan' },
+                { text: "Sinkronisasi Data Misi...", time: 80, sound: 'beep' },
+                { text: "Akses Diberikan!", time: 100, sound: 'access' }
+            ];
+
+            let stepIdx = 0;
+            const interval = setInterval(() => {
+                if (stepIdx < steps.length) {
+                    statusText.innerText = steps[stepIdx].text;
+                    bar.style.width = steps[stepIdx].time + "%";
+                    if (steps[stepIdx].sound) playSpaceSound(steps[stepIdx].sound);
+                    stepIdx++;
+                } else {
+                    clearInterval(interval);
+                    completeActivation();
+                }
+            }, 800); // Sedikit lebih lambat agar suara terdengar jelas
+        }
+
+        function completeActivation() {
+            const overlay = document.getElementById('login-overlay');
+            const app = document.getElementById('app-container');
+
+            overlay.classList.add('opacity-0', 'scale-150', 'pointer-events-none');
+            
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                app.classList.remove('hidden');
+                setTimeout(() => {
+                    app.classList.remove('opacity-0');
+                    renderAll();
+                }, 50);
+            }, 700);
+        }
+
+        // --- AUTH LOGIC ---
+        function authLogin() {
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            const err = document.getElementById('login-error');
+
+            if (u === authData.user && p === authData.pass) {
+                err.classList.add('hidden');
+                triggerActivation();
+            } else {
+                err.classList.remove('hidden');
+                playSpaceSound('beep'); // Beep untuk error
+            }
+        }
+
+        function logout() {
+            location.reload();
+        }
+
+        function updateMasterAccount() {
+            const newU = document.getElementById('master-username').value;
+            const newP = document.getElementById('master-password').value;
+            const successMsg = document.getElementById('master-success');
+
+            if (!newU.trim() || !newP.trim()) return;
+
+            authData.user = newU;
+            authData.pass = newP;
+            localStorage.setItem('nebula_auth', JSON.stringify(authData));
+
+            successMsg.classList.remove('hidden');
+            playSpaceSound('access');
+            setTimeout(() => successMsg.classList.add('hidden'), 3000);
+        }
+
+        // --- NAVIGATION ---
+        function switchView(viewName) {
+            ['dashboard', 'tasks', 'add', 'master'].forEach(v => {
+                const section = document.getElementById(`view-${v}`);
+                const navBtn = document.getElementById(`nav-${v}`);
+                if (section) section.classList.add('hidden');
+                if (navBtn) navBtn.classList.remove('active');
+            });
+
+            const targetSection = document.getElementById(`view-${viewName}`);
+            const targetNav = document.getElementById(`nav-${viewName}`);
+            if (targetSection) targetSection.classList.remove('hidden');
+            if (targetNav) targetNav.classList.add('active');
+            
+            if (viewName === 'master') syncMasterInputs();
+            renderAll();
+        }
+
+        // --- TASK LOGIC ---
+        function saveTask() {
+            const titleInput = document.getElementById('new-task-title');
+            const descInput = document.getElementById('new-task-desc');
+            const catInput = document.getElementById('new-task-cat');
+            const deadlineInput = document.getElementById('new-task-deadline');
+
+            if (!titleInput.value.trim()) return;
+
+            const newTask = {
+                id: Date.now(),
+                title: titleInput.value,
+                description: descInput.value.trim(),
+                category: catInput.value,
+                deadline: deadlineInput.value || null,
+                completed: false,
+                createdAt: new Date().toLocaleDateString('id-ID')
+            };
+
+            tasks.unshift(newTask);
+            syncStorage();
+            playSpaceSound('beep');
+            
+            titleInput.value = '';
+            descInput.value = '';
+            deadlineInput.value = '';
+            
+            switchView('tasks');
+        }
+
+        function toggleTask(id) {
+            tasks = tasks.map(t => t.id === id ? {...t, completed: !t.completed} : t);
+            syncStorage();
+            playSpaceSound('beep');
+            renderAll();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            syncStorage();
+            renderAll();
+        }
+
+        function clearCompleted() {
+            tasks = tasks.filter(t => !t.completed);
+            syncStorage();
+            renderAll();
+        }
+
+        function syncStorage() {
+            localStorage.setItem('nebula_tasks', JSON.stringify(tasks));
+        }
+
+        function getDeadlineStatus(dateStr) {
+            if (!dateStr) return { label: 'Tanpa Deadline', color: 'text-gray-500' };
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const deadline = new Date(dateStr);
+            deadline.setHours(0,0,0,0);
+            const diffTime = deadline - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            if (diffDays < 0) return { label: 'Terlambat!', color: 'text-red-400 font-bold' };
+            if (diffDays === 0) return { label: 'Hari Ini!', color: 'text-yellow-400 font-bold' };
+            if (diffDays <= 3) return { label: `${diffDays} hari lagi`, color: 'text-orange-300' };
+            return { label: dateStr, color: 'text-gray-400' };
+        }
+
+        // --- RENDERING ---
+        function renderAll() {
+            updateStats();
+            renderDashboardRecent();
+            renderTaskList();
+        }
+
+        function updateStats() {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const urgentCount = tasks.filter(t => {
+                if (!t.deadline || t.completed) return false;
+                const d = new Date(t.deadline);
+                return (d - today) / (1000 * 60 * 60 * 24) <= 3;
+            }).length;
+            document.getElementById('stat-total').innerText = tasks.length;
+            document.getElementById('stat-pending').innerText = urgentCount;
+            document.getElementById('stat-done').innerText = tasks.filter(t => t.completed).length;
+        }
+
+        function renderDashboardRecent() {
+            const container = document.getElementById('recent-tasks');
+            if (tasks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 italic">Belum ada aktivitas baru.</p>';
+                return;
+            }
+            const recent = tasks.slice(0, 4);
+            container.innerHTML = recent.map(t => {
+                const ds = getDeadlineStatus(t.deadline);
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/5">
+                        <div class="flex items-center gap-3 overflow-hidden">
+                            <i class="fas ${t.completed ? 'fa-circle-check text-green-500' : 'fa-circle-notch text-indigo-400'}"></i>
+                            <div class="flex flex-col truncate">
+                                <span class="text-sm truncate ${t.completed ? 'line-through text-gray-500' : 'text-white'} font-semibold">${t.title}</span>
+                                <span class="text-[10px] ${ds.color}">${ds.label}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTaskList() {
+            const container = document.getElementById('full-task-list');
+            if (!container) return;
+            if (tasks.length === 0) {
+                container.innerHTML = `<div class="text-center py-20 opacity-50 text-gray-400"><i class="fas fa-box-open text-6xl mb-4"></i><p>Misi kosong.</p></div>`;
+                return;
+            }
+            container.innerHTML = tasks.map(t => {
+                const ds = getDeadlineStatus(t.deadline);
+                return `
+                    <div class="glass p-5 rounded-xl flex items-start gap-4 group transition hover:bg-white/10">
+                        <button onclick="toggleTask(${t.id})" class="text-2xl mt-1 transition hover:scale-110 shrink-0">
+                            <i class="${t.completed ? 'fas fa-square-check text-green-500' : 'far fa-square text-gray-400'}"></i>
+                        </button>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-bold text-lg leading-tight truncate ${t.completed ? 'line-through text-gray-500' : 'text-white'}">${t.title}</p>
+                            ${t.description ? `<p class="text-sm text-gray-400 mt-1 line-clamp-2">${t.description}</p>` : ''}
+                            <div class="flex flex-wrap gap-4 text-xs mt-3">
+                                <span class="bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded"><i class="fas fa-tag mr-1"></i> ${t.category}</span>
+                                <span class="${ds.color} font-medium"><i class="fas fa-hourglass-half mr-1"></i> ${ds.label}</span>
+                                <span class="text-gray-500"><i class="far fa-calendar-alt mr-1"></i> ${t.createdAt}</span>
+                            </div>
+                        </div>
+                        <button onclick="deleteTask(${t.id})" class="p-2 text-gray-500 hover:text-red-400 transition opacity-0 group-hover:opacity-100 shrink-0">
+                            <i class="fas fa-trash-can"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        syncMasterInputs();
+    </script>
+</body>
+</html>
